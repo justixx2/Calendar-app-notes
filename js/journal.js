@@ -1,8 +1,22 @@
 // Journal: notes with free text and a checklist whose items can reset daily/weekly and have reminders.
 // Pure functions only (no DOM / storage) so they can be unit-tested.
-import { addDays, weekday, dateKey, parseKey } from './dates.js';
+import { addDays, weekday, dateKey, parseKey, dayDiff } from './dates.js';
 
-export var RESETS = { none: 'Never', daily: 'Daily', weekly: 'Weekly' };
+export var RESETS = { none: 'Never', daily: 'Daily', weekly: 'Weekly', days: 'Custom' };
+export var MAX_EVERY = 365;
+
+/** Number of days for a "reset every X days" item (2–365, default 3). */
+export function everyDays(item) {
+  var n = parseInt(item && item.every, 10);
+  return n >= 1 ? Math.min(n, MAX_EVERY) : 3;
+}
+
+/** Short label shown under an item: "Daily", "Weekly", "Every 3 days". */
+export function resetLabel(item) {
+  if (!item || !item.reset || item.reset === 'none') return '';
+  if (item.reset === 'days') { var n = everyDays(item); return n === 1 ? 'Daily' : 'Every ' + n + ' days'; }
+  return RESETS[item.reset] || '';
+}
 
 export function startOfWeek(key, weekStart) {
   var back = (weekday(key) - (weekStart || 0) + 7) % 7;
@@ -13,6 +27,7 @@ export function startOfWeek(key, weekStart) {
 export function isItemDone(item, today, weekStart) {
   if (item.reset === 'daily') return item.doneOn === today;
   if (item.reset === 'weekly') return !!item.doneOn && startOfWeek(item.doneOn, weekStart) === startOfWeek(today, weekStart);
+  if (item.reset === 'days') { if (!item.doneOn) return false; var d = dayDiff(item.doneOn, today); return d >= 0 && d < everyDays(item); }
   return !!item.done;
 }
 
@@ -27,6 +42,7 @@ export function toggleItem(item, today, weekStart) {
 export function setReset(item, reset, today, weekStart) {
   var wasDone = isItemDone(item, today, weekStart);
   item.reset = RESETS[reset] ? reset : 'none';
+  if (item.reset === 'days' && !item.every) item.every = 3;
   item.done = wasDone;
   item.doneOn = wasDone ? (item.doneOn || today) : null;
 }

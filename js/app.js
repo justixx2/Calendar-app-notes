@@ -483,7 +483,7 @@ function renderNoteEditor(note) {
     var done = J.isItemDone(it, t, ws);
     var openSet = ui.jItemOpen === it.id;
     var meta = '';
-    if (it.reset && it.reset !== 'none') meta += '<span class="jmeta">' + icon('repeat', 11) + J.RESETS[it.reset] + '</span>';
+    if (it.reset && it.reset !== 'none') meta += '<span class="jmeta">' + icon('repeat', 11) + esc(J.resetLabel(it)) + '</span>';
     if (it.remind) meta += '<span class="jmeta">' + icon('bell', 11) + esc(J.reminderLabel(it.remind, t, function (k) { return fmtShort(k); })) + '</span>';
     var html = '<li class="item jitem' + (done ? ' done' : '') + (openSet ? ' open' : '') + '">' +
       checkBtn(done, 'toggleJournalItem', 'data-note="' + note.id + '" data-id="' + it.id + '"', done ? 'Mark not done' : 'Mark done') +
@@ -499,7 +499,7 @@ function renderNoteEditor(note) {
       '<span class="note-edited">Edited ' + esc(fmtEdited(note.updatedAt)) + '</span>' +
       '<button class="icon-btn sm del" data-action="deleteNote" data-id="' + note.id + '" aria-label="Delete note" title="Delete note">' + icon('trash', 15) + '</button>' +
     '</div>' +
-    '<input id="noteTitle" class="note-title-input" placeholder="Title" value="' + esc(note.title) + '" data-jfield="title" data-id="' + note.id + '" autocomplete="off" aria-label="Note title">' +
+    '<textarea id="noteTitle" class="note-title-input" rows="1" placeholder="Title" data-jfield="title" data-enter="noteTitleEnter" data-id="' + note.id + '" autocomplete="off" aria-label="Note title">' + esc(note.title) + '</textarea>' +
     '<div class="section-divider"><span>Checklist</span>' + (pr.total ? progressPill(pr.done, pr.total) : '') + '</div>' +
     (rows ? '<ul class="items">' + rows + '</ul>' : '') +
     '<div class="add-row jadd"><input id="jItemInput" class="input" placeholder="Add a checkbox item…" data-enter="addJournalItem" data-id="' + note.id + '" autocomplete="off" aria-label="New checklist item">' +
@@ -542,10 +542,11 @@ function renderJItemSettings(note, it) {
   return '<li class="jitem-settings">' +
     '<div class="field"><div class="label">Text</div><input id="jit_' + it.id + '" class="input" value="' + esc(it.text) + '" data-change="renameJournalItem" ' + ids + ' autocomplete="off"></div>' +
     '<div class="field"><div class="label">Resets</div><div class="segmented">' +
-      ['none', 'daily', 'weekly'].map(function (v) {
+      ['none', 'daily', 'weekly', 'days'].map(function (v) {
         return '<button class="' + (reset === v ? 'on' : '') + '" data-action="setJournalReset" data-v="' + v + '" ' + ids + '>' + J.RESETS[v] + '</button>';
       }).join('') + '</div>' +
-      '<p class="muted-text">' + (reset === 'daily' ? 'Unticks itself every day at midnight.' : reset === 'weekly' ? 'Unticks itself at the start of each week.' : 'Stays ticked until you untick it.') + '</p></div>' +
+      (reset === 'days' ? '<div class="every-row">Untick every <input type="number" id="jre_' + it.id + '" class="input every" min="1" max="' + J.MAX_EVERY + '" inputmode="numeric" value="' + J.everyDays(it) + '" data-change="setResetDays" data-enter="setResetDays" ' + ids + ' aria-label="Number of days"> days after ticking</div>' :
+      '<p class="muted-text">' + (reset === 'daily' ? 'Unticks itself every day at midnight.' : reset === 'weekly' ? 'Unticks itself at the start of each week.' : 'Stays ticked until you untick it.') + '</p>') + '</div>' +
     '<div class="field"><div class="label">Reminder</div>' + reminder + '</div>' +
     '<div class="btn-row tight"><button class="mini-btn danger" data-action="deleteJournalItem" ' + ids + '>' + icon('trash', 13) + 'Delete item</button></div>' +
     '</li>';
@@ -553,7 +554,7 @@ function renderJItemSettings(note, it) {
 
 function autoGrow(el) {
   el.style.height = 'auto';
-  el.style.height = Math.max(el.scrollHeight, 160) + 'px';
+  el.style.height = (el.id === 'noteTitle' ? el.scrollHeight : Math.max(el.scrollHeight, 160)) + 'px';
 }
 
 var journalTimer = null;
@@ -569,6 +570,12 @@ function flushJournal() {
 function onJournalInput(el) {
   var note = findNote(+el.dataset.id);
   if (!note) return;
+  if (el.dataset.jfield === 'title' && /[\r\n]/.test(el.value)) {
+    // Titles are one line (it just wraps on screen); pasted line breaks become spaces.
+    var pos = el.selectionStart;
+    el.value = el.value.replace(/[\r\n]+/g, ' ');
+    try { el.setSelectionRange(pos, pos); } catch (e) { /* ignore */ }
+  }
   note[el.dataset.jfield] = el.value;
   note.updatedAt = Date.now();
   scheduleJournalSave();
@@ -690,6 +697,17 @@ var journalActions = {
     var it = findJItem(findNote(+d.note), +d.id);
     var text = el.value.trim();
     if (it && text) { it.text = text; commit({ keepFocus: false }); }
+  },
+  noteTitleEnter: function () {
+    var b = document.getElementById('noteBody');
+    if (b) b.focus();
+  },
+  setResetDays: function (d, el) {
+    var it = findJItem(findNote(+d.note), +d.id);
+    if (!it) return;
+    var n = parseInt(el.value, 10);
+    it.every = n >= 1 ? Math.min(n, J.MAX_EVERY) : 3;
+    commit({ keepFocus: false });
   },
   setJournalReset: function (d) {
     var it = findJItem(findNote(+d.note), +d.id);
@@ -1121,6 +1139,8 @@ function render(opts) {
   restore(snap, opts.keepFocus !== false);
   var nb = document.getElementById('noteBody');
   if (nb) autoGrow(nb);
+  var ntl = document.getElementById('noteTitle');
+  if (ntl) autoGrow(ntl);
   renderToast();
   if (opts.focus) {
     var el = document.getElementById(opts.focus);

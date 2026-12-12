@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { isItemDone, toggleItem, setReset, dueReminders, reminderIcs, startOfWeek, preview, noteProgress } from '../js/journal.js';
+import { isItemDone, toggleItem, setReset, dueReminders, reminderIcs, startOfWeek, preview, noteProgress, resetLabel } from '../js/journal.js';
 import { normalize } from '../js/store.js';
 
 test('daily items reset at midnight', () => {
@@ -79,4 +79,18 @@ test('journal survives normalize and old data gets an empty journal', () => {
   assert.equal(d.journal.notes.length, 1);
   assert.equal(d.journal.notes[0].items.length, 1);
   assert.equal(d.prefs.mode, 'journal');
+});
+
+test('"every X days" items untick X days after being ticked', () => {
+  const it = { reset: 'none' };
+  setReset(it, 'days', '2026-12-12', 0);
+  assert.equal(it.every, 3);
+  assert.equal(resetLabel(it), 'Every 3 days');
+  toggleItem(it, '2026-12-30', 0);
+  assert.equal(isItemDone(it, '2026-12-30', 0), true);
+  assert.equal(isItemDone(it, '2027-01-01', 0), true); // 2 days later, across new year
+  assert.equal(isItemDone(it, '2027-01-02', 0), false); // 3 days later
+  it.every = 10;
+  assert.equal(isItemDone(it, '2027-01-08', 0), true);
+  assert.equal(isItemDone(it, '2027-01-09', 0), false);
 });
