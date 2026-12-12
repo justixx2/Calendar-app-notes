@@ -26,7 +26,7 @@ export function emptyData() {
     exerciseTags: [],
     peptides: [],
     peptideLog: {},
-    prefs: { mode: 'tasks', weekStart: 0 }
+    prefs: { mode: 'tasks', weekStart: 0, theme: 'light' }
   };
 }
 
@@ -78,6 +78,7 @@ export function normalize(raw) {
   var prefs = obj(raw.prefs);
   d.prefs.mode = ['tasks', 'sport', 'peptides'].indexOf(prefs.mode) !== -1 ? prefs.mode : 'tasks';
   d.prefs.weekStart = prefs.weekStart === 1 ? 1 : 0;
+  d.prefs.theme = ['light', 'dark', 'system'].indexOf(prefs.theme) !== -1 ? prefs.theme : 'light';
   return d;
 }
 

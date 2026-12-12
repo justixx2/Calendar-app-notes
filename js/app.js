@@ -7,7 +7,7 @@ import * as M from './model.js';
 import { icon } from './icons.js';
 
 var COLORS = ['#FF6B6B', '#FF9500', '#FFC145', '#10C98F', '#5B7FFF', '#B46BFF'];
-var MODES = { tasks: 'Tasks', sport: 'Training', peptides: 'Peptides' };
+var MODES = { tasks: 'Tasks', sport: 'Sport', peptides: 'Peptides' };
 
 /* ───────────── storage ───────────── */
 
@@ -90,7 +90,7 @@ function progressBar(done, total) {
 
 function checkBtn(on, action, attrs, label, small) {
   return '<button class="check' + (small ? ' sm' : '') + (on ? ' on' : '') + '" data-action="' + action + '" ' + attrs +
-    ' aria-pressed="' + on + '" aria-label="' + esc(label) + '">' + icon('check', small ? 12 : 14) + '</button>';
+    ' aria-pressed="' + on + '" aria-label="' + esc(label) + '">' + icon('check', small ? 10 : 12) + '</button>';
 }
 
 function dayHead(key, right, extra) {
@@ -145,14 +145,14 @@ function tagLinks(w) {
 /* ───────────── header, tabs, toolbar ───────────── */
 
 function renderHeader() {
+  var n = new Date();
+  var current = ui.year === n.getFullYear() && ui.month === n.getMonth();
   return '<header class="topbar">' +
-    '<div class="title"><h1>' + MONTHS[ui.month] + ' <span class="yr">' + ui.year + '</span></h1>' +
-    '<div class="sub">' + MODES[mode()] + '</div></div>' +
-    '<div class="nav">' +
-      '<button class="icon-btn glass" data-action="prevMonth" aria-label="Previous month">' + icon('chevL', 20) + '</button>' +
-      '<button class="today-btn glass" data-action="goToday">Today</button>' +
-      '<button class="icon-btn glass" data-action="nextMonth" aria-label="Next month">' + icon('chevR', 20) + '</button>' +
-    '</div></header>';
+    '<button class="icon-btn glass" data-action="prevMonth" aria-label="Previous month">' + icon('chevL', 18) + '</button>' +
+    '<div class="title"><h1>' + MONTHS[ui.month] + '<span class="yr">' + ui.year + '</span></h1>' +
+      (current ? '' : '<button class="today-btn" data-action="goToday">Today</button>') + '</div>' +
+    '<button class="icon-btn glass" data-action="nextMonth" aria-label="Next month">' + icon('chevR', 18) + '</button>' +
+    '</header>';
 }
 
 function tabBadges() {
@@ -173,18 +173,18 @@ function renderTabs() {
   var tab = function (m, ic, label) {
     var on = mode() === m;
     return '<button class="tab' + (on ? ' on' : '') + '" data-action="setMode" data-mode="' + m + '" aria-current="' + (on ? 'page' : 'false') + '">' +
-      '<span class="tab-ic">' + icon(ic, 20) + '</span><span class="tab-label">' + label + '</span>' + b[m] + '</button>';
+      '<span class="tab-ic">' + icon(ic, 16) + '</span><span class="tab-label">' + label + '</span>' + b[m] + '</button>';
   };
   return '<nav class="tabs" aria-label="Sections">' +
-    tab('tasks', 'checklist', 'Tasks') + tab('sport', 'dumbbell', 'Training') + tab('peptides', 'pill', 'Peptides') +
-    '<button class="tab tab-settings' + (ui.sheet === 'settings' ? ' on' : '') + '" data-action="openSheet" data-sheet="settings">' +
-      '<span class="tab-ic">' + icon('gear', 20) + '</span><span class="tab-label">Settings</span></button>' +
+    tab('tasks', 'checklist', 'Tasks') + tab('sport', 'dumbbell', 'Sport') + tab('peptides', 'pill', 'Peptides') +
+    '<button class="tab tab-settings' + (ui.sheet === 'settings' ? ' on' : '') + '" data-action="openSheet" data-sheet="settings" aria-label="Settings" title="Settings">' +
+      '<span class="tab-ic">' + icon('gear', 18) + '</span></button>' +
     '</nav>';
 }
 
 function chip(sheet, ic, label, badge) {
   return '<button class="chip' + (ui.sheet === sheet ? ' on' : '') + '" data-action="openSheet" data-sheet="' + sheet + '">' +
-    icon(ic, 16) + '<span>' + label + '</span>' + (badge || '') + '</button>';
+    icon(ic, 15) + '<span>' + label + '</span>' + (badge || '') + '</button>';
 }
 
 function renderToolbar() {
@@ -300,15 +300,15 @@ function renderTaskDay() {
     items += '<li class="item' + (t.done ? ' done' : '') + (ui.lastAdded === t.id ? ' is-new' : '') + '" data-task-key="' + key + '" data-task-id="' + t.id + '">' +
       checkBtn(t.done, 'toggleTask', 'data-key="' + key + '" data-id="' + t.id + '"', t.done ? 'Mark not done' : 'Mark done') +
       '<div class="item-body"><span class="item-text">' + esc(t.text) + '</span>' + meta + '</div>' +
-      '<button class="icon-btn sm pin' + (pinned ? ' on' : '') + '" data-action="togglePin" data-key="' + key + '" data-id="' + t.id + '" aria-pressed="' + pinned + '" aria-label="' + (pinned ? 'Unpin from Focus' : 'Pin to Focus') + '" title="' + (pinned ? 'Unpin from Focus' : 'Pin to Focus') + '">' + icon('pin', 16) + '</button>' +
-      '<button class="icon-btn sm del" data-action="deleteTask" data-key="' + key + '" data-id="' + t.id + '" aria-label="Delete task" title="Delete">' + icon('x', 16) + '</button>' +
+      '<button class="icon-btn sm pin' + (pinned ? ' on' : '') + '" data-action="togglePin" data-key="' + key + '" data-id="' + t.id + '" aria-pressed="' + pinned + '" aria-label="' + (pinned ? 'Unpin from Focus' : 'Pin to Focus') + '" title="' + (pinned ? 'Unpin from Focus' : 'Pin to Focus') + '">' + icon('pin', 15) + '</button>' +
+      '<button class="icon-btn sm del" data-action="deleteTask" data-key="' + key + '" data-id="' + t.id + '" aria-label="Delete task" title="Delete">' + icon('x', 15) + '</button>' +
       '</li>';
   });
   return '<section class="card day-card">' +
     dayHead(key, progressPill(done, list.length, 'No tasks')) +
     progressBar(done, list.length) +
     '<div class="add-row"><input id="taskInput" class="input" placeholder="Add a task…" data-enter="addTask" enterkeyhint="done" autocomplete="off" aria-label="New task">' +
-      '<button class="btn-add" data-action="addTask" aria-label="Add task">' + icon('plus', 20) + '</button></div>' +
+      '<button class="btn-add" data-action="addTask" aria-label="Add task">' + icon('plus', 18) + '</button></div>' +
     (list.length ? '<ul class="items">' + items + '</ul><p class="hint">Double-tap or long-press a task to edit it.</p>' : empty('✏️', 'Nothing planned', 'Add your first task above')) +
     '</section>';
 }
@@ -678,6 +678,10 @@ function renderSettingsSheet() {
     '<div class="setting-row"><span>Week starts on</span><div class="segmented compact">' +
       '<button class="' + (ws === 1 ? 'on' : '') + '" data-action="setWeekStart" data-v="1">Monday</button>' +
       '<button class="' + (ws === 0 ? 'on' : '') + '" data-action="setWeekStart" data-v="0">Sunday</button></div></div>' +
+    '<div class="setting-row"><span>Appearance</span><div class="segmented compact">' +
+      ['light', 'dark', 'system'].map(function (t) {
+        return '<button class="' + (data.prefs.theme === t ? 'on' : '') + '" data-action="setTheme" data-v="' + t + '">' + (t === 'system' ? 'Auto' : t.charAt(0).toUpperCase() + t.slice(1)) + '</button>';
+      }).join('') + '</div></div>' +
     '<div class="section-title"><span>Backup &amp; restore</span></div>' +
     '<div class="stats">' +
       '<div><b>' + taskCount + '</b><span>tasks (' + doneCount + ' done)</span></div>' +
@@ -695,7 +699,7 @@ var SHEETS = {
   pending: function () { return sheet('Pending tasks', renderPendingSheet()); },
   focus: function () { return sheet('Focus', renderFocusSheet()); },
   history: function () { return sheet(mode() === 'sport' ? 'Workout history' : 'Completed tasks', renderHistorySheet()); },
-  plan: function () { return sheet('Training plan', renderPlanSheet(), true); },
+  plan: function () { return sheet('Workout plan', renderPlanSheet(), true); },
   peptides: function () { return sheet('My peptides', renderPeptideSheet(), true); },
   settings: function () { return sheet('Settings', renderSettingsSheet()); }
 };
@@ -764,6 +768,7 @@ function render(opts) {
   var snap = snapshot();
   var m = mode();
   document.body.dataset.mode = m;
+  document.body.dataset.theme = data.prefs.theme;
   document.body.classList.toggle('sheet-open', !!ui.sheet);
 
   var dayPanel = m === 'sport' ? renderSportDay() : m === 'peptides' ? renderPeptideDay() : renderTaskDay();
@@ -1115,6 +1120,7 @@ var actions = {
   },
 
   /* settings */
+  setTheme: function (d) { data.prefs.theme = d.v; commit({ keepFocus: false }); },
   setWeekStart: function (d) { data.prefs.weekStart = +d.v === 1 ? 1 : 0; commit({ keepFocus: false }); },
   exportBackup: function () {
     var blob = new Blob([JSON.stringify(exportPayload(data), null, 2)], { type: 'application/json' });
