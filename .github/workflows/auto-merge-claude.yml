@@ -5,6 +5,10 @@ on:
     branches:
       - 'claude/**'
 
+concurrency:
+  group: auto-merge-main
+  cancel-in-progress: false
+
 jobs:
   auto-merge:
     runs-on: ubuntu-latest
@@ -27,6 +31,13 @@ jobs:
         run: |
           git fetch origin ${{ github.ref_name }}
           git merge origin/${{ github.ref_name }} --strategy-option=theirs --no-edit -m "Auto-merge ${{ github.ref_name }} into main"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Run tests on the merged result (nothing goes live if they fail)
+        run: npm test
 
       - name: Push to main
         run: git push origin main

@@ -1,6 +1,8 @@
 {
-  "devDependencies": {
-    "@resvg/resvg-js": "^2.6.2",
-    "jimp": "^1.6.0"
+  "name": "task-calendar",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "TZ=Europe/Vilnius node --test tests/*.test.js"
   }
 }

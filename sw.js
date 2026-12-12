@@ -1,56 +1,79 @@
-const CACHE_NAME = "task-calendar-v28";
-const ASSETS = [
-  "./index.html",
-  "./manifest.json",
-  "./icon-192.png",
-  "./icon-512.png"
+// Service worker: works offline, but always prefers fresh app code when online.
+// Bump VERSION whenever app files change so old caches are cleared.
+var VERSION = 'v29';
+var APP_CACHE = 'task-calendar-app-' + VERSION;
+var FONT_CACHE = 'task-calendar-fonts';
+
+var APP_FILES = [
+  './',
+  './index.html',
+  './css/app.css',
+  './js/app.js',
+  './js/dates.js',
+  './js/util.js',
+  './js/schedule.js',
+  './js/model.js',
+  './js/store.js',
+  './js/icons.js',
+  './manifest.json',
+  './icon.svg',
+  './icon-192.png',
+  './icon-512.png'
 ];
 
-self.addEventListener("install", function(e) {
-  e.waitUntil(
-    caches.open(CACHE_NAME).then(function(cache) {
-      return cache.addAll(ASSETS);
-    })
-  );
+var NETWORK_TIMEOUT_MS = 3000;
+
+self.addEventListener('install', function (e) {
+  e.waitUntil(caches.open(APP_CACHE).then(function (c) { return c.addAll(APP_FILES); }));
   self.skipWaiting();
 });
 
-self.addEventListener("activate", function(e) {
+self.addEventListener('activate', function (e) {
   e.waitUntil(
-    caches.keys().then(function(keys) {
-      return Promise.all(
-        keys.filter(function(k) { return k !== CACHE_NAME; })
-            .map(function(k) { return caches.delete(k); })
-      );
-    })
+    caches.keys().then(function (keys) {
+      return Promise.all(keys.filter(function (k) { return k !== APP_CACHE && k !== FONT_CACHE; }).map(function (k) { return caches.delete(k); }));
+    }).then(function () { return self.clients.claim(); })
   );
-  self.clients.claim();
 });
 
-self.addEventListener("fetch", function(e) {
+/** Network first, but give up after a few seconds on a bad connection and use the cache. */
+function networkFirst(request) {
+  return caches.open(APP_CACHE).then(function (cache) {
+    var network = fetch(request).then(function (res) {
+      if (res && res.ok) cache.put(request, res.clone());
+      return res;
+    });
+    var timeout = new Promise(function (resolve) {
+      setTimeout(function () {
+        cache.match(request, { ignoreSearch: true }).then(function (hit) { if (hit) resolve(hit); });
+      }, NETWORK_TIMEOUT_MS);
+    });
+    return Promise.race([network, timeout]).catch(function () {
+      return cache.match(request, { ignoreSearch: true }).then(function (hit) {
+        return hit || (request.mode === 'navigate' ? cache.match('./index.html') : Response.error());
+      });
+    });
+  });
+}
+
+/** Fonts never change: serve from cache, fetch once. */
+function cacheFirst(request) {
+  return caches.open(FONT_CACHE).then(function (cache) {
+    return cache.match(request).then(function (hit) {
+      return hit || fetch(request).then(function (res) {
+        if (res && (res.ok || res.type === 'opaque')) cache.put(request, res.clone());
+        return res;
+      });
+    });
+  });
+}
+
+self.addEventListener('fetch', function (e) {
+  if (e.request.method !== 'GET') return;
   var url = new URL(e.request.url);
-  var isHtml = url.pathname.endsWith("/") || url.pathname.endsWith("index.html");
-
-  // Network-first for index.html: always try to get fresh content, fall back to cache offline
-  if (isHtml) {
-    e.respondWith(
-      fetch(e.request).then(function(response) {
-        var clone = response.clone();
-        caches.open(CACHE_NAME).then(function(cache) {
-          cache.put(e.request, clone);
-        });
-        return response;
-      }).catch(function() {
-        return caches.match(e.request);
-      })
-    );
-    return;
+  if (url.origin === self.location.origin) {
+    e.respondWith(networkFirst(e.request));
+  } else if (url.hostname === 'fonts.googleapis.com' || url.hostname === 'fonts.gstatic.com') {
+    e.respondWith(cacheFirst(e.request));
   }
-
-  // Cache-first for all other assets (icons, manifest, etc.)
-  e.respondWith(
-    caches.match(e.request).then(function(cached) {
-      return cached || fetch(e.request);
-    })
-  );
 });
