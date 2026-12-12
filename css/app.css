@@ -747,7 +747,126 @@ input:focus-visible + .swatch { outline: 2px solid var(--accent); outline-offset
 }
 
 @media (max-width: 380px) {
-  .tab { padding: 0 7px; font-size: 12px; }
+  .tabs { gap: 4px; }
+  .tab { padding: 0 6px; gap: 4px; font-size: 12px; justify-content: center; }
+  .tab .tab-label { flex: 0 1 auto; }
+  .tab-badge { padding: 1px 5px; font-size: 9.5px; }
+  .toolbar { gap: 5px; }
+  .chip { gap: 5px; padding: 0 9px; }
+  .chip .count { padding: 2px 7px; }
+  .chip.chip-icon { padding: 0 9px; }
   .ex-add { grid-template-columns: minmax(0, 1fr) 54px 54px; }
   .ex-add .btn { grid-column: 1 / -1; }
+}
+
+/* ───────────── settings button in the toolbar ───────────── */
+.chip.chip-icon { flex: 0 0 auto; padding: 0 11px; margin-left: auto; }
+.chip.chip-icon .ic { color: var(--text-3); }
+.chip.chip-icon.on .ic { color: #fff; }
+
+/* ───────────── journal ───────────── */
+body[data-mode="journal"] {
+  --bg: #FFF6EE;
+  --surface-2: #FFF6EE;
+  --border: #F6DFCB;
+  --border-strong: #EDCBAE;
+  --text: #3A2416;
+  --text-2: #6E4A33;
+  --text-3: #A47E64;
+  --accent: #E07A3F;
+  --accent-2: #C2603A;
+  --accent-soft: rgba(224, 122, 63, 0.12);
+  --header: linear-gradient(130deg, #C2603A 0%, #E07A3F 52%, #F2A65A 100%);
+  --header-shadow: rgba(224, 122, 63, 0.28);
+  --shadow: 0 4px 20px rgba(224, 122, 63, 0.10);
+}
+body[data-mode="journal"] .btn-add { background: linear-gradient(135deg, var(--accent-2), var(--accent)); box-shadow: 0 3px 10px var(--accent-soft); }
+.journal-title { flex: 1; padding: 6px 0; }
+
+.layout.journal { align-items: flex-start; }
+.jlist { flex: 0 0 290px; min-width: 0; position: sticky; top: 14px; }
+.jeditor { flex: 1 1 0; min-width: 0; }
+.note-list { display: flex; flex-direction: column; gap: 6px; }
+.note-card {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  border: 2px solid var(--border);
+  border-left: 3px solid var(--accent);
+  background: var(--surface);
+  text-align: left;
+  color: var(--text);
+  box-shadow: 0 2px 8px rgba(91, 127, 255, 0.06);
+  transition: border-color 0.13s;
+}
+.note-card:hover { border-color: var(--accent); }
+.note-card.on { border-color: var(--accent); background: var(--accent-soft); }
+.note-title { font-size: 13.5px; font-weight: 900; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; width: 100%; }
+.note-preview { font-size: 12px; font-weight: 600; color: var(--text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; width: 100%; }
+.note-meta { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; font-size: 10.5px; font-weight: 700; color: var(--text-3); }
+.note-meta .pill { margin: 0; }
+
+.jeditor-top { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+.note-edited { flex: 1; text-align: right; font-size: 10.5px; font-weight: 700; color: var(--text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.note-title-input {
+  width: 100%;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: var(--text);
+  font-size: 19px;
+  font-weight: 900;
+  padding: 4px 0 2px;
+}
+.note-title-input::placeholder { color: var(--text-3); }
+.note-body {
+  display: block;
+  width: 100%;
+  min-height: 160px;
+  resize: none;
+  overflow: hidden;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: var(--text);
+  font-family: var(--font);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.6;
+  padding: 2px 0 8px;
+}
+.note-body::placeholder { color: var(--text-3); }
+.jadd { margin-top: 6px; }
+.jitem.open { border-color: var(--border); }
+.jmetas { display: flex; flex-wrap: wrap; gap: 8px; }
+.jmeta { display: inline-flex; align-items: center; gap: 3px; font-size: 10.5px; font-weight: 800; color: var(--text-3); }
+.jitem-settings {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: -2px 0 4px;
+  padding: 10px 11px 11px;
+  border-radius: 11px;
+  border: 2px solid var(--border);
+  background: var(--surface);
+}
+.jitem-settings .muted-text { margin: 5px 0 0; font-size: 11px; }
+.jitem-settings .btn-row.tight { margin-top: 0; }
+.jitem-settings .field > .mini-btn { margin-top: 2px; }
+.jitem-settings .input[type="date"] { margin-top: 6px; }
+.reminder-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.input.time { flex: 0 0 auto; width: 120px; }
+
+@media (max-width: 700px) {
+  .layout.journal { flex-direction: column; }
+  .jlist, .jeditor { width: 100%; flex: none; position: static; }
+  .journal.note-open .jlist { display: none; }
+  .journal:not(.note-open) .jeditor { display: none; }
+  .note-body { font-size: 15px; }
+}
+@media (min-width: 701px) {
+  .jeditor-top .mini-btn:first-child { display: none; }
 }

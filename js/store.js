@@ -26,6 +26,7 @@ export function emptyData() {
     exerciseTags: [],
     peptides: [],
     peptideLog: {},
+    journal: { notes: [] },
     prefs: { mode: 'tasks', weekStart: 0, theme: 'light' }
   };
 }
@@ -41,7 +42,7 @@ function mapOfArrays(v) {
   return out;
 }
 
-var KNOWN_FIELDS = ['tasks', 'programs', 'workouts', 'focusList', 'peptides', 'peptideLog', 'workoutDone', 'exerciseTags', 'dailyAccessories'];
+var KNOWN_FIELDS = ['journal', 'tasks', 'programs', 'workouts', 'focusList', 'peptides', 'peptideLog', 'workoutDone', 'exerciseTags', 'dailyAccessories'];
 
 export function looksLikeAppData(raw) {
   return isObj(raw) && KNOWN_FIELDS.some(function (f) { return f in raw; });
@@ -61,6 +62,11 @@ export function normalize(raw) {
   d.exerciseTags = arr(raw.exerciseTags);
   d.peptides = arr(raw.peptides).filter(isObj);
   d.peptideLog = mapOfArrays(raw.peptideLog);
+  d.journal = {
+    notes: arr(obj(raw.journal).notes).filter(isObj).map(function (n) {
+      return Object.assign({}, n, { title: String(n.title || ''), body: String(n.body || ''), items: arr(n.items).filter(isObj) });
+    })
+  };
 
   var programs = arr(raw.programs).filter(isObj);
   if (programs.length) {
@@ -76,7 +82,7 @@ export function normalize(raw) {
   }
 
   var prefs = obj(raw.prefs);
-  d.prefs.mode = ['tasks', 'sport', 'peptides'].indexOf(prefs.mode) !== -1 ? prefs.mode : 'tasks';
+  d.prefs.mode = ['tasks', 'sport', 'peptides', 'journal'].indexOf(prefs.mode) !== -1 ? prefs.mode : 'tasks';
   d.prefs.weekStart = prefs.weekStart === 1 ? 1 : 0;
   d.prefs.theme = ['light', 'dark', 'system'].indexOf(prefs.theme) !== -1 ? prefs.theme : 'light';
   return d;

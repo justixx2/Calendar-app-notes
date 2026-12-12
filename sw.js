@@ -1,6 +1,6 @@
 // Service worker: works offline, but always prefers fresh app code when online.
 // Bump VERSION whenever app files change so old caches are cleared.
-var VERSION = 'v31';
+var VERSION = 'v32';
 var APP_CACHE = 'task-calendar-app-' + VERSION;
 var FONT_CACHE = 'task-calendar-fonts';
 
@@ -15,6 +15,7 @@ var APP_FILES = [
   './js/model.js',
   './js/store.js',
   './js/icons.js',
+  './js/journal.js',
   './manifest.json',
   './icon.svg',
   './icon-192.png',
@@ -81,4 +82,21 @@ self.addEventListener('fetch', function (e) {
   } else if (url.hostname === 'fonts.googleapis.com' || url.hostname === 'fonts.gstatic.com') {
     e.respondWith(cacheFirst(e.request));
   }
+});
+
+// Tapping a journal reminder opens (or focuses) the app on that note.
+self.addEventListener('notificationclick', function (e) {
+  e.notification.close();
+  var noteId = e.notification.data && e.notification.data.note;
+  e.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(function (list) {
+      for (var i = 0; i < list.length; i++) {
+        if ('focus' in list[i]) {
+          if (noteId) list[i].postMessage({ openNote: noteId });
+          return list[i].focus();
+        }
+      }
+      return self.clients.openWindow(noteId ? './?note=' + noteId : './');
+    })
+  );
 });

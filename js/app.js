@@ -5,9 +5,10 @@ import { isWorkoutScheduled, peptideCycleStatus, peptideConcentration, formatDos
 import { load, save, normalize, exportPayload, looksLikeAppData } from './store.js';
 import * as M from './model.js';
 import { icon } from './icons.js';
+import * as J from './journal.js';
 
 var COLORS = ['#FF6B6B', '#FF9500', '#FFC145', '#10C98F', '#5B7FFF', '#B46BFF'];
-var MODES = { tasks: 'Tasks', sport: 'Sport', peptides: 'Peptides' };
+var MODES = { tasks: 'Tasks', sport: 'Sport', peptides: 'Peptides', journal: 'Journal' };
 
 /* ───────────── storage ───────────── */
 
@@ -52,7 +53,9 @@ var ui = {
   newWorkoutType: 'weekly',
   historyLimit: 30,
   lastAdded: null,
-  toast: null
+  toast: null,
+  openNote: null,
+  jItemOpen: null
 };
 
 function mode() { return data.prefs.mode; }
@@ -145,6 +148,9 @@ function tagLinks(w) {
 /* ───────────── header, tabs, toolbar ───────────── */
 
 function renderHeader() {
+  if (mode() === 'journal') {
+    return '<header class="topbar"><div class="title journal-title"><h1>Journal</h1></div></header>';
+  }
   var n = new Date();
   var current = ui.year === n.getFullYear() && ui.month === n.getMonth();
   return '<header class="topbar">' +
@@ -164,7 +170,8 @@ function tabBadges() {
   return {
     tasks: open ? '<span class="tab-badge">' + open + '</span>' : '',
     sport: ws.length ? '<span class="tab-badge' + (wDone === ws.length ? ' ok' : '') + '">' + wDone + '/' + ws.length + '</span>' : '',
-    peptides: doses ? '<span class="tab-badge ok">' + doses + '</span>' : ''
+    peptides: doses ? '<span class="tab-badge ok">' + doses + '</span>' : '',
+    journal: journalOpenCount() ? '<span class="tab-badge">' + journalOpenCount() + '</span>' : ''
   };
 }
 
@@ -176,9 +183,7 @@ function renderTabs() {
       '<span class="tab-ic">' + icon(ic, 16) + '</span><span class="tab-label">' + label + '</span>' + b[m] + '</button>';
   };
   return '<nav class="tabs" aria-label="Sections">' +
-    tab('tasks', 'checklist', 'Tasks') + tab('sport', 'dumbbell', 'Sport') + tab('peptides', 'pill', 'Peptides') +
-    '<button class="tab tab-settings' + (ui.sheet === 'settings' ? ' on' : '') + '" data-action="openSheet" data-sheet="settings" aria-label="Settings" title="Settings">' +
-      '<span class="tab-ic">' + icon('gear', 18) + '</span></button>' +
+    tab('tasks', 'checklist', 'Tasks') + tab('sport', 'dumbbell', 'Sport') + tab('peptides', 'pill', 'Peptides') + tab('journal', 'book', 'Journal') +
     '</nav>';
 }
 
@@ -188,6 +193,10 @@ function chip(sheet, ic, label, badge) {
 }
 
 function renderToolbar() {
+  return '<div class="toolbar">' + toolbarChips() + '<button class="chip chip-icon' + (ui.sheet === 'settings' ? ' on' : '') + '" data-action="openSheet" data-sheet="settings" aria-label="Settings" title="Settings">' + icon('gear', 16) + '</button></div>';
+}
+
+function toolbarChips() {
   var m = mode();
   if (m === 'tasks') {
     var t = today();
@@ -197,20 +206,19 @@ function renderToolbar() {
     });
     var f = M.focusItems(data);
     var fDone = f.filter(function (x) { return x.task.done; }).length;
-    return '<div class="toolbar">' +
-      chip('pending', 'list', 'Pending', '<span class="count' + (overdue ? ' alert' : pending ? '' : ' zero') + '">' + pending + '</span>') +
+    return chip('pending', 'list', 'Pending', '<span class="count' + (overdue ? ' alert' : pending ? '' : ' zero') + '">' + pending + '</span>') +
       chip('focus', 'pin', 'Focus', f.length ? '<span class="count' + (fDone === f.length ? ' ok' : '') + '">' + fDone + '/' + f.length + '</span>' : '') +
-      chip('history', 'history', 'Done') +
-      '</div>';
+      chip('history', 'history', 'Done');
   }
   if (m === 'sport') {
     var p = M.activeProgram(data);
-    return '<div class="toolbar">' +
-      chip('plan', 'sliders', 'Plan', '<span class="count soft">' + esc(p ? p.name : '') + '</span>') +
-      chip('history', 'history', 'History') +
-      '</div>';
+    return chip('plan', 'sliders', 'Plan', '<span class="count soft">' + esc(p ? p.name : '') + '</span>') +
+      chip('history', 'history', 'History');
   }
-  return '<div class="toolbar">' + chip('peptides', 'sliders', 'My peptides', '<span class="count soft">' + data.peptides.length + '</span>') + '</div>';
+  if (m === 'journal') {
+    return '<button class="chip" data-action="newNote">' + icon('plus', 15) + '<span>New note</span><span class="count soft">' + data.journal.notes.length + '</span></button>';
+  }
+  return chip('peptides', 'sliders', 'My peptides', '<span class="count soft">' + data.peptides.length + '</span>');
 }
 
 function renderBanner() {
@@ -413,6 +421,332 @@ function renderPeptideDay() {
     (logs.length ? '<ul class="items">' + items + '</ul>' : (data.peptides.length ? empty('💉', 'No doses logged', 'Pick a peptide above and tap +') : '')) +
     '</section>';
 }
+
+/* ───────────── journal ───────────── */
+
+function findNote(id) {
+  return data.journal.notes.find(function (n) { return n.id === id; }) || null;
+}
+function findJItem(note, id) {
+  return note ? (note.items || []).find(function (i) { return i.id === id; }) || null : null;
+}
+
+/** Repeating checklist items (daily/weekly) still open today, for the tab badge. */
+function journalOpenCount() {
+  var t = today(), ws = data.prefs.weekStart, n = 0;
+  data.journal.notes.forEach(function (note) {
+    (note.items || []).forEach(function (i) { if (i.reset !== 'none' && i.reset && !J.isItemDone(i, t, ws)) n++; });
+  });
+  return n;
+}
+
+function fmtEdited(ms) {
+  if (!ms) return '';
+  var d = new Date(ms);
+  var k = todayKey(d);
+  var time = String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+  return (k === today() ? 'Today' : fmtShort(k, new Date().getFullYear())) + ', ' + time;
+}
+
+function notifState() {
+  if (!('Notification' in window)) return 'unsupported';
+  return Notification.permission; // 'default' | 'granted' | 'denied'
+}
+
+function renderJournal() {
+  var notes = data.journal.notes.slice().sort(function (a, b) { return (b.updatedAt || 0) - (a.updatedAt || 0); });
+  var open = ui.openNote ? findNote(ui.openNote) : null;
+  var t = today(), ws = data.prefs.weekStart;
+  var list = notes.length
+    ? '<ul class="note-list">' + notes.map(function (n) {
+        var pr = J.noteProgress(n, t, ws);
+        var pv = J.preview(n.body);
+        return '<li><button class="note-card' + (open && open.id === n.id ? ' on' : '') + '" data-action="openNote" data-id="' + n.id + '">' +
+          '<span class="note-title">' + esc(n.title || 'Untitled') + '</span>' +
+          (pv ? '<span class="note-preview">' + esc(pv) + '</span>' : '') +
+          '<span class="note-meta"><span>' + esc(fmtEdited(n.updatedAt)) + '</span>' + (pr.total ? progressPill(pr.done, pr.total) : '') + '</span>' +
+          '</button></li>';
+      }).join('') + '</ul>'
+    : '<div class="card">' + empty('📓', 'No notes yet', 'Tap “New note” to start writing') + '</div>';
+  var editor = open ? renderNoteEditor(open)
+    : '<section class="card jeditor jeditor-empty">' + empty('✍️', 'Pick a note or start a new one') + '</section>';
+  return '<main class="layout journal' + (open ? ' note-open' : '') + '"><section class="jlist">' + list + '</section>' + editor + '</main>';
+}
+
+function renderNoteEditor(note) {
+  var t = today(), ws = data.prefs.weekStart;
+  var items = note.items || [];
+  var pr = J.noteProgress(note, t, ws);
+  var rows = items.map(function (it) {
+    var done = J.isItemDone(it, t, ws);
+    var openSet = ui.jItemOpen === it.id;
+    var meta = '';
+    if (it.reset && it.reset !== 'none') meta += '<span class="jmeta">' + icon('repeat', 11) + J.RESETS[it.reset] + '</span>';
+    if (it.remind) meta += '<span class="jmeta">' + icon('bell', 11) + esc(J.reminderLabel(it.remind, t, function (k) { return fmtShort(k); })) + '</span>';
+    var html = '<li class="item jitem' + (done ? ' done' : '') + (openSet ? ' open' : '') + '">' +
+      checkBtn(done, 'toggleJournalItem', 'data-note="' + note.id + '" data-id="' + it.id + '"', done ? 'Mark not done' : 'Mark done') +
+      '<div class="item-body"><span class="item-text">' + esc(it.text) + '</span>' + (meta ? '<span class="jmetas">' + meta + '</span>' : '') + '</div>' +
+      '<button class="icon-btn sm' + (openSet ? ' accent' : '') + '" data-action="toggleJItemSettings" data-id="' + it.id + '" aria-expanded="' + openSet + '" aria-label="Item options" title="Reset &amp; reminder">' + icon(it.remind ? 'bell' : 'dots', 15) + '</button>' +
+      '</li>';
+    if (openSet) html += renderJItemSettings(note, it);
+    return html;
+  }).join('');
+  return '<section class="card jeditor">' +
+    '<div class="jeditor-top">' +
+      '<button class="mini-btn" data-action="closeNote">' + icon('chevL', 13) + 'Notes</button>' +
+      '<span class="note-edited">Edited ' + esc(fmtEdited(note.updatedAt)) + '</span>' +
+      '<button class="icon-btn sm del" data-action="deleteNote" data-id="' + note.id + '" aria-label="Delete note" title="Delete note">' + icon('trash', 15) + '</button>' +
+    '</div>' +
+    '<input id="noteTitle" class="note-title-input" placeholder="Title" value="' + esc(note.title) + '" data-jfield="title" data-id="' + note.id + '" autocomplete="off" aria-label="Note title">' +
+    '<div class="section-divider"><span>Checklist</span>' + (pr.total ? progressPill(pr.done, pr.total) : '') + '</div>' +
+    (rows ? '<ul class="items">' + rows + '</ul>' : '') +
+    '<div class="add-row jadd"><input id="jItemInput" class="input" placeholder="Add a checkbox item…" data-enter="addJournalItem" data-id="' + note.id + '" autocomplete="off" aria-label="New checklist item">' +
+      '<button class="btn-add" data-action="addJournalItem" data-id="' + note.id + '" aria-label="Add item">' + icon('plus', 18) + '</button></div>' +
+    '<div class="section-divider"><span>Notes</span></div>' +
+    '<textarea id="noteBody" class="note-body" placeholder="Write anything — there is no length limit." data-jfield="body" data-id="' + note.id + '" aria-label="Note text">' + esc(note.body) + '</textarea>' +
+    '</section>';
+}
+
+function renderJItemSettings(note, it) {
+  var ids = 'data-note="' + note.id + '" data-id="' + it.id + '"';
+  var reset = it.reset || 'none';
+  var r = it.remind;
+  var ns = notifState();
+  var status = {
+    granted: 'Notifications are on. They pop up while the app is open or was used recently — for alerts when it is fully closed, also tap “Add to phone calendar”.',
+    'default': '',
+    denied: 'Notifications are blocked for this app in your phone/browser settings, so reminders only show inside the app. Use “Add to phone calendar” for real alerts.',
+    unsupported: 'This browser can’t show notifications. On iPhone, add the app to your Home Screen (Share → Add to Home Screen) first. Reminders still show inside the app, and “Add to phone calendar” works everywhere.'
+  }[ns];
+  var reminder;
+  if (!r) {
+    reminder = '<button class="mini-btn" data-action="addReminder" ' + ids + '>' + icon('bell', 13) + 'Add reminder</button>';
+  } else {
+    var once = !!r.date;
+    reminder = '<div class="reminder-row">' +
+        '<input type="time" id="jrt_' + it.id + '" class="input time" value="' + esc(r.time) + '" data-change="setReminderTime" ' + ids + ' aria-label="Reminder time">' +
+        '<div class="segmented compact">' +
+          '<button class="' + (!once ? 'on' : '') + '" data-action="setReminderRepeat" data-v="daily" ' + ids + '>Every day</button>' +
+          '<button class="' + (once ? 'on' : '') + '" data-action="setReminderRepeat" data-v="once" ' + ids + '>Once</button>' +
+        '</div></div>' +
+      (once ? '<input type="date" id="jrd_' + it.id + '" class="input" value="' + esc(r.date) + '" data-change="setReminderDate" ' + ids + ' aria-label="Reminder date">' : '') +
+      '<div class="btn-row tight">' +
+        '<button class="mini-btn" data-action="reminderToCalendar" ' + ids + '>' + icon('calPlus', 13) + 'Add to phone calendar</button>' +
+        '<button class="mini-btn danger" data-action="removeReminder" ' + ids + '>Remove reminder</button>' +
+      '</div>' +
+      (ns === 'default' ? '<button class="mini-btn" data-action="requestNotif">' + icon('bell', 13) + 'Allow notifications</button>' : '') +
+      (status ? '<p class="muted-text">' + status + '</p>' : '');
+  }
+  return '<li class="jitem-settings">' +
+    '<div class="field"><div class="label">Text</div><input id="jit_' + it.id + '" class="input" value="' + esc(it.text) + '" data-change="renameJournalItem" ' + ids + ' autocomplete="off"></div>' +
+    '<div class="field"><div class="label">Resets</div><div class="segmented">' +
+      ['none', 'daily', 'weekly'].map(function (v) {
+        return '<button class="' + (reset === v ? 'on' : '') + '" data-action="setJournalReset" data-v="' + v + '" ' + ids + '>' + J.RESETS[v] + '</button>';
+      }).join('') + '</div>' +
+      '<p class="muted-text">' + (reset === 'daily' ? 'Unticks itself every day at midnight.' : reset === 'weekly' ? 'Unticks itself at the start of each week.' : 'Stays ticked until you untick it.') + '</p></div>' +
+    '<div class="field"><div class="label">Reminder</div>' + reminder + '</div>' +
+    '<div class="btn-row tight"><button class="mini-btn danger" data-action="deleteJournalItem" ' + ids + '>' + icon('trash', 13) + 'Delete item</button></div>' +
+    '</li>';
+}
+
+function autoGrow(el) {
+  el.style.height = 'auto';
+  el.style.height = Math.max(el.scrollHeight, 160) + 'px';
+}
+
+var journalTimer = null;
+function scheduleJournalSave() {
+  clearTimeout(journalTimer);
+  journalTimer = setTimeout(function () { journalTimer = null; persist(); if (storageError) render(); }, 500);
+}
+function flushJournal() {
+  if (journalTimer) { clearTimeout(journalTimer); journalTimer = null; persist(); }
+}
+
+/** Typing in a note saves quietly in the background without redrawing the page. */
+function onJournalInput(el) {
+  var note = findNote(+el.dataset.id);
+  if (!note) return;
+  note[el.dataset.jfield] = el.value;
+  note.updatedAt = Date.now();
+  scheduleJournalSave();
+  if (el.tagName === 'TEXTAREA') autoGrow(el);
+  var card = document.querySelector('.note-card[data-id="' + note.id + '"]');
+  if (card) {
+    var tt = card.querySelector('.note-title');
+    if (tt) tt.textContent = note.title || 'Untitled';
+  }
+}
+
+function resetNotified(item) {
+  var r = item.remind;
+  if (!r) return;
+  var now = new Date();
+  var hm = (r.time || '').split(':');
+  var passed = now.getHours() * 60 + now.getMinutes() >= (+hm[0]) * 60 + (+hm[1]);
+  // A time that already passed today starts counting from tomorrow (or never fires, if it is a one-off).
+  item.lastNotified = passed && (!r.date || r.date === today()) ? today() : null;
+}
+
+function askNotificationPermission() {
+  if (notifState() !== 'default') return Promise.resolve(notifState());
+  try {
+    return Promise.resolve(Notification.requestPermission()).then(function (p) { render(); return p; });
+  } catch (e) { return Promise.resolve('denied'); }
+}
+
+function fireReminder(note, item) {
+  var title = item.text;
+  var body = note.title ? 'From “' + note.title + '”' : 'Journal reminder';
+  var shown = false;
+  if (notifState() === 'granted') {
+    var opts = { body: body, tag: 'journal-' + item.id, icon: 'icon-192.png', badge: 'icon-192.png', data: { note: note.id } };
+    shown = true;
+    if (navigator.serviceWorker && navigator.serviceWorker.controller) {
+      navigator.serviceWorker.ready.then(function (reg) { return reg.showNotification(title, opts); })
+        .catch(function () { try { new Notification(title, opts); } catch (e) { /* ignore */ } });
+    } else {
+      try { new Notification(title, opts); } catch (e) { shown = false; }
+    }
+  }
+  if (!shown || !document.hidden) { showToast('⏰ ' + title); renderToast(); }
+  vibrate([60, 40, 60]);
+}
+
+function checkReminders() {
+  var due = J.dueReminders(data.journal.notes, new Date(), data.prefs.weekStart);
+  if (!due.length) return;
+  var t = today();
+  due.forEach(function (d) {
+    d.item.lastNotified = t;
+    if (!d.late) fireReminder(d.note, d.item);
+  });
+  persist();
+}
+
+function openNoteById(id) {
+  if (!findNote(id)) return;
+  flushJournal();
+  data.prefs.mode = 'journal';
+  ui.sheet = null; ui.openNote = id; ui.jItemOpen = null;
+  persist();
+  navigate();
+  window.scrollTo(0, 0);
+}
+
+function downloadFile(name, text, type) {
+  var blob = new Blob([text], { type: type });
+  var url = URL.createObjectURL(blob);
+  var a = document.createElement('a');
+  a.href = url;
+  a.download = name;
+  document.body.appendChild(a);
+  a.click();
+  setTimeout(function () { a.remove(); URL.revokeObjectURL(url); }, 1500);
+}
+
+var journalActions = {
+  newNote: function () {
+    flushJournal();
+    var n = { id: uid(), title: '', body: '', items: [], createdAt: Date.now(), updatedAt: Date.now() };
+    data.journal.notes.unshift(n);
+    ui.openNote = n.id; ui.jItemOpen = null;
+    persist();
+    render({ focus: 'noteTitle' });
+    window.scrollTo(0, 0);
+  },
+  openNote: function (d) { openNoteById(+d.id); },
+  closeNote: function () { flushJournal(); ui.openNote = null; ui.jItemOpen = null; navigate(); },
+  deleteNote: function (d) {
+    flushJournal();
+    var id = +d.id;
+    withUndo('Note deleted', function () {
+      data.journal.notes = data.journal.notes.filter(function (n) { return n.id !== id; });
+      ui.openNote = null; ui.jItemOpen = null;
+    });
+  },
+  addJournalItem: function (d) {
+    var note = findNote(+d.id);
+    var text = val('jItemInput');
+    if (!note || !text) return;
+    flushJournal();
+    var id = uid();
+    note.items.push({ id: id, text: text, done: false, doneOn: null, reset: 'none', remind: null });
+    note.updatedAt = Date.now();
+    clear('jItemInput');
+    commit({ focus: 'jItemInput', preventScroll: true });
+  },
+  toggleJournalItem: function (d) {
+    var it = findJItem(findNote(+d.note), +d.id);
+    if (!it) return;
+    flushJournal();
+    if (J.toggleItem(it, today(), data.prefs.weekStart)) vibrate(30);
+    commit({ keepFocus: false });
+  },
+  toggleJItemSettings: function (d) { ui.jItemOpen = ui.jItemOpen === +d.id ? null : +d.id; flushJournal(); render({ keepFocus: false }); },
+  renameJournalItem: function (d, el) {
+    var it = findJItem(findNote(+d.note), +d.id);
+    var text = el.value.trim();
+    if (it && text) { it.text = text; commit({ keepFocus: false }); }
+  },
+  setJournalReset: function (d) {
+    var it = findJItem(findNote(+d.note), +d.id);
+    if (!it) return;
+    J.setReset(it, d.v, today(), data.prefs.weekStart);
+    commit({ keepFocus: false });
+  },
+  addReminder: function (d) {
+    var it = findJItem(findNote(+d.note), +d.id);
+    if (!it) return;
+    var h = (new Date().getHours() + 1) % 24;
+    it.remind = { time: String(h).padStart(2, '0') + ':00', date: null };
+    resetNotified(it);
+    commit({ keepFocus: false });
+    askNotificationPermission();
+  },
+  setReminderTime: function (d, el) {
+    var it = findJItem(findNote(+d.note), +d.id);
+    if (!it || !it.remind || !el.value) return;
+    it.remind.time = el.value;
+    resetNotified(it);
+    commit({ keepFocus: false });
+  },
+  setReminderRepeat: function (d) {
+    var it = findJItem(findNote(+d.note), +d.id);
+    if (!it || !it.remind) return;
+    it.remind.date = d.v === 'once' ? (it.remind.date || today()) : null;
+    resetNotified(it);
+    commit({ keepFocus: false });
+  },
+  setReminderDate: function (d, el) {
+    var it = findJItem(findNote(+d.note), +d.id);
+    if (!it || !it.remind || !el.value) return;
+    it.remind.date = el.value;
+    resetNotified(it);
+    commit({ keepFocus: false });
+  },
+  removeReminder: function (d) {
+    var it = findJItem(findNote(+d.note), +d.id);
+    if (it) { it.remind = null; delete it.lastNotified; commit({ keepFocus: false }); }
+  },
+  reminderToCalendar: function (d) {
+    var note = findNote(+d.note);
+    var it = findJItem(note, +d.id);
+    if (!it || !it.remind) return;
+    var slug = (it.text || 'reminder').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'reminder';
+    downloadFile(slug + '.ics', J.reminderIcs(note, it, today()), 'text/calendar');
+    showToast('Open the file to add it to your calendar'); renderToast();
+  },
+  requestNotif: function () { askNotificationPermission(); },
+  deleteJournalItem: function (d) {
+    var note = findNote(+d.note);
+    if (!note) return;
+    withUndo('Item deleted', function () {
+      note.items = note.items.filter(function (i) { return i.id !== +d.id; });
+      ui.jItemOpen = null;
+    });
+  }
+};
 
 /* ───────────── sheets ───────────── */
 
@@ -688,6 +1022,7 @@ function renderSettingsSheet() {
       '<div><b>' + workoutCount + '</b><span>workouts in ' + plural(data.programs.length, 'program') + '</span></div>' +
       '<div><b>' + sessions + '</b><span>sessions logged</span></div>' +
       '<div><b>' + data.peptides.length + '</b><span>peptides, ' + plural(doses, 'dose') + '</span></div>' +
+      '<div><b>' + data.journal.notes.length + '</b><span>journal notes</span></div>' +
     '</div>' +
     '<div class="btn-row"><button class="btn primary" data-action="exportBackup">' + icon('download', 16) + 'Export backup</button>' +
       '<button class="btn ghost" data-action="importBackup">' + icon('upload', 16) + 'Import</button></div>' +
@@ -771,14 +1106,19 @@ function render(opts) {
   document.body.dataset.theme = data.prefs.theme;
   document.body.classList.toggle('sheet-open', !!ui.sheet);
 
-  var dayPanel = m === 'sport' ? renderSportDay() : m === 'peptides' ? renderPeptideDay() : renderTaskDay();
-  document.getElementById('app').innerHTML =
-    renderHeader() + renderTabs() + renderToolbar() + renderBanner() +
-    '<main class="layout">' + renderCalendar() + '<div class="side">' + dayPanel + '</div></main>';
+  var main;
+  if (m === 'journal') main = renderJournal();
+  else {
+    var dayPanel = m === 'sport' ? renderSportDay() : m === 'peptides' ? renderPeptideDay() : renderTaskDay();
+    main = '<main class="layout">' + renderCalendar() + '<div class="side">' + dayPanel + '</div></main>';
+  }
+  document.getElementById('app').innerHTML = renderHeader() + renderTabs() + renderToolbar() + renderBanner() + main;
   document.getElementById('sheet-root').innerHTML = ui.sheet && SHEETS[ui.sheet] ? SHEETS[ui.sheet]() : '';
   ui.sheetFresh = false;
   ui.lastAdded = null;
   restore(snap, opts.keepFocus !== false);
+  var nb = document.getElementById('noteBody');
+  if (nb) autoGrow(nb);
   renderToast();
   if (opts.focus) {
     var el = document.getElementById(opts.focus);
@@ -1160,6 +1500,8 @@ var actions = {
   }
 };
 
+Object.assign(actions, journalActions);
+
 /* ───────────── events ───────────── */
 
 document.addEventListener('click', function (e) {
@@ -1167,6 +1509,10 @@ document.addEventListener('click', function (e) {
   if (!el || !actions[el.dataset.action]) return;
   if (el.tagName !== 'A') e.preventDefault();
   actions[el.dataset.action](el.dataset, el, e);
+});
+
+document.addEventListener('input', function (e) {
+  if (e.target.dataset && e.target.dataset.jfield) onJournalInput(e.target);
 });
 
 document.addEventListener('change', function (e) {
@@ -1241,9 +1587,12 @@ function checkDayChange() {
   render();
 }
 document.addEventListener('visibilitychange', function () {
-  if (document.hidden) { if (pendingReload) pendingReload(); } else checkDayChange();
+  if (document.hidden) { flushJournal(); if (pendingReload) pendingReload(); }
+  else { checkDayChange(); checkReminders(); }
 });
+window.addEventListener('pagehide', flushJournal);
 setInterval(checkDayChange, 60000);
+setInterval(checkReminders, 30000);
 
 /* ───────────── updates (service worker) ───────────── */
 
@@ -1268,8 +1617,19 @@ if ('serviceWorker' in navigator) {
 
 /* ───────────── start ───────────── */
 
+// Tapping a reminder notification opens its note.
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.addEventListener('message', function (e) {
+    if (e.data && e.data.openNote) openNoteById(+e.data.openNote);
+  });
+}
+var startNote = +(new URLSearchParams(window.location.search).get('note') || 0);
+if (startNote && findNote(startNote)) { data.prefs.mode = 'journal'; ui.openNote = startNote; }
+if (startNote) { try { history.replaceState(null, '', window.location.pathname); } catch (e) { /* ignore */ } }
+
 render({ keepFocus: false });
 if (data.prefs.mode === 'peptides' && !data.peptides.length) actions.openSheet({ sheet: 'peptides' });
+checkReminders();
 
 // Exposed for debugging in the console only.
 window.__calendar = { get data() { return data; }, ui: ui, actions: actions };
