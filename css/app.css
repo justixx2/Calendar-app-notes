@@ -870,3 +870,22 @@ body[data-mode="journal"] .btn-add { background: linear-gradient(135deg, var(--a
 @media (min-width: 701px) {
   .jeditor-top .mini-btn:first-child { display: none; }
 }
+
+/* ───────────── section tabs: each has its own mild gradient ───────────── */
+.tab[data-mode="tasks"]   { --tab-a: 91, 127, 255;  --tab-b: 139, 95, 207; --tab-ic: #5B7FFF; --tab-on: linear-gradient(135deg, #8B5FCF 0%, #5B7FFF 100%); }
+.tab[data-mode="sport"]   { --tab-a: 58, 107, 196;  --tab-b: 30, 64, 128;  --tab-ic: #3A6BC4; --tab-on: linear-gradient(135deg, #1E4080 0%, #3A6BC4 100%); }
+.tab[data-mode="journal"] { --tab-a: 242, 166, 90;  --tab-b: 224, 122, 63; --tab-ic: #E07A3F; --tab-on: linear-gradient(135deg, #C2603A 0%, #E07A3F 100%); }
+.tab[data-mode] {
+  background: linear-gradient(135deg, rgba(var(--tab-a), 0.13) 0%, rgba(var(--tab-b), 0.20) 100%), var(--surface);
+  border-color: rgba(var(--tab-b), 0.22);
+  box-shadow: 0 2px 8px rgba(var(--tab-b), 0.10);
+}
+.tab[data-mode]:hover { border-color: rgba(var(--tab-b), 0.45); }
+.tab[data-mode] .ic { color: var(--tab-ic); }
+.tab[data-mode].on {
+  background: var(--tab-on);
+  border-color: transparent;
+  color: #fff;
+  box-shadow: 0 4px 14px rgba(var(--tab-b), 0.30);
+}
+.tab[data-mode].on .ic { color: #fff; }

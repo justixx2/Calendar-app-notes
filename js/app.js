@@ -58,7 +58,9 @@ var ui = {
   jItemOpen: null
 };
 
-function mode() { return data.prefs.mode; }
+// Peptides is hidden for now (its data is kept and still backed up).
+var HIDDEN_MODES = { peptides: true };
+function mode() { return HIDDEN_MODES[data.prefs.mode] ? 'tasks' : data.prefs.mode; }
 function today() { return todayKey(); }
 function vibrate(p) { if (navigator.vibrate) { try { navigator.vibrate(p); } catch (e) { /* ignore */ } } }
 function val(id) { var el = document.getElementById(id); return el ? el.value.trim() : ''; }
@@ -183,7 +185,7 @@ function renderTabs() {
       '<span class="tab-ic">' + icon(ic, 16) + '</span><span class="tab-label">' + label + '</span>' + b[m] + '</button>';
   };
   return '<nav class="tabs" aria-label="Sections">' +
-    tab('tasks', 'checklist', 'Tasks') + tab('sport', 'dumbbell', 'Sport') + tab('peptides', 'pill', 'Peptides') + tab('journal', 'book', 'Journal') +
+    tab('tasks', 'checklist', 'Tasks') + tab('sport', 'dumbbell', 'Sport') + tab('journal', 'book', 'Journal') +
     '</nav>';
 }
 
@@ -1021,7 +1023,7 @@ function renderSettingsSheet() {
       '<div><b>' + taskCount + '</b><span>tasks (' + doneCount + ' done)</span></div>' +
       '<div><b>' + workoutCount + '</b><span>workouts in ' + plural(data.programs.length, 'program') + '</span></div>' +
       '<div><b>' + sessions + '</b><span>sessions logged</span></div>' +
-      '<div><b>' + data.peptides.length + '</b><span>peptides, ' + plural(doses, 'dose') + '</span></div>' +
+      (data.peptides.length ? '<div><b>' + data.peptides.length + '</b><span>peptides, ' + plural(doses, 'dose') + '</span></div>' : '') +
       '<div><b>' + data.journal.notes.length + '</b><span>journal notes</span></div>' +
     '</div>' +
     '<div class="btn-row"><button class="btn primary" data-action="exportBackup">' + icon('download', 16) + 'Export backup</button>' +
@@ -1628,7 +1630,6 @@ if (startNote && findNote(startNote)) { data.prefs.mode = 'journal'; ui.openNote
 if (startNote) { try { history.replaceState(null, '', window.location.pathname); } catch (e) { /* ignore */ } }
 
 render({ keepFocus: false });
-if (data.prefs.mode === 'peptides' && !data.peptides.length) actions.openSheet({ sheet: 'peptides' });
 checkReminders();
 
 // Exposed for debugging in the console only.

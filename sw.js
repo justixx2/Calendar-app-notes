@@ -1,6 +1,6 @@
 // Service worker: works offline, but always prefers fresh app code when online.
 // Bump VERSION whenever app files change so old caches are cleared.
-var VERSION = 'v32';
+var VERSION = 'v33';
 var APP_CACHE = 'task-calendar-app-' + VERSION;
 var FONT_CACHE = 'task-calendar-fonts';
 
