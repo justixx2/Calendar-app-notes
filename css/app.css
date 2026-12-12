@@ -196,7 +196,9 @@ a { color: var(--accent); }
   transition: all 0.14s;
 }
 .chip:first-child { flex: 1; }
-.chip:first-child > span:not(.count) { flex: 1; text-align: left; }
+.chip:first-child > span:not(.count) { flex: 1; text-align: left; overflow: hidden; text-overflow: ellipsis; }
+.chip > * { flex-shrink: 0; }
+.chip:first-child > span:not(.count) { flex-shrink: 1; min-width: 0; }
 .chip .ic { color: var(--accent); }
 .chip:hover { border-color: var(--accent); }
 .chip.on { background: var(--accent); border-color: transparent; color: #fff; box-shadow: 0 4px 16px var(--accent-soft); }
@@ -736,6 +738,12 @@ input:focus-visible + .swatch { outline: 2px solid var(--accent); outline-offset
   .sheet::before { content: ''; position: absolute; top: 6px; left: 50%; width: 36px; height: 4px; margin-left: -18px; border-radius: 4px; background: var(--border); }
   .sheet.enter { animation: slide-up 0.22s ease; }
   .sheet-head { padding-top: 16px; }
+}
+
+/* Narrow phones: secondary buttons become icon + count only, like the original 📌 / 📜 buttons. */
+@media (max-width: 420px) {
+  .chip:not(:first-child) > span:not(.count) { display: none; }
+  .chip:not(:first-child) { padding: 0 11px; }
 }
 
 @media (max-width: 380px) {

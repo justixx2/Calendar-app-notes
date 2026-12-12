@@ -1,6 +1,6 @@
 // Service worker: works offline, but always prefers fresh app code when online.
 // Bump VERSION whenever app files change so old caches are cleared.
-var VERSION = 'v30';
+var VERSION = 'v31';
 var APP_CACHE = 'task-calendar-app-' + VERSION;
 var FONT_CACHE = 'task-calendar-fonts';
 
@@ -39,7 +39,12 @@ self.addEventListener('activate', function (e) {
 /** Network first, but give up after a few seconds on a bad connection and use the cache. */
 function networkFirst(request) {
   return caches.open(APP_CACHE).then(function (cache) {
-    var network = fetch(request).then(function (res) {
+    // no-cache: always revalidate with the server, so the browser's HTTP cache can never
+    // hand back an old stylesheet next to new code (that mix is what breaks the layout).
+    var fresh = request.mode === 'navigate'
+      ? fetch(request.url, { cache: 'no-cache', credentials: 'same-origin' })
+      : fetch(request, { cache: 'no-cache' });
+    var network = fresh.then(function (res) {
       if (res && res.ok) cache.put(request, res.clone());
       return res;
     });
